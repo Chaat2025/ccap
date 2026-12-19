@@ -408,6 +408,7 @@ decimal.js-light/decimal.js:
 
 
 <script>
+
 /* ============================================================
    ✨ Cocon+ — extension "Mon Cocon – Second Cerveau, version RESOO+"
    Ajoute : tableau de bord 30 jours, vue semaine, missions RESOO,
@@ -1040,7 +1041,24 @@ function applyImport(mode, noReload, payloadObj) {
   if (noReload) { render(); return; }
   hardReload();
 }
-window.__CCP_TEST = { resyncP: resyncP, dailyIcs: icsDailyLines, openTab: function(t2) { tab = t2; ov.classList.add("open"); render(); } };
+function pushTone() {
+  try {
+    const t = dayTone(), d = today();
+    if (pushTone._d === d && pushTone._t === t) return;
+    pushTone._d = d; pushTone._t = t;
+    try { window.__CCP_TEST.tone = t; } catch (e) {}
+    if (!window.indexedDB) return;
+    const rq = indexedDB.open("cocon-push", 1);
+    rq.onupgradeneeded = () => { try { rq.result.createObjectStore("tone"); } catch (e) {} };
+    rq.onsuccess = () => {
+      try {
+        const tx = rq.result.transaction("tone", "readwrite");
+        tx.objectStore("tone").put({ d: d, t: t }, "today");
+      } catch (e) {}
+    };
+  } catch (e) {}
+}
+window.__CCP_TEST = { resyncP: resyncP, dailyIcs: icsDailyLines, openTab: function(t2) { tab = t2; ov.classList.add("open"); render(); }, pushTone: pushTone };
 function restorePreImport() {
   const pre = LS.get("cocon_preimport", null);
   if (!pre || !pre.data) { toast("Aucune sauvegarde d’avant import disponible 🌸"); return; }
@@ -1966,6 +1984,7 @@ function rDash(body) {
   wireOverload(body);
   wireTimeSlot(body);
   wireSearchGo(body);
+  try { pushTone(); } catch (e) {}
   body.querySelectorAll("[data-snooze]").forEach(el => el.onclick = ev => {
     ev.stopPropagation();
     const k = el.dataset.snooze;
@@ -3423,14 +3442,14 @@ async function wirePush(body) {
   try { const reg = await navigator.serviceWorker.ready; sub = await reg.pushManager.getSubscription(); } catch (e) {}
   if (sub) { try { subTxt = JSON.stringify(sub.toJSON()); } catch (e) {} }
   zone.innerHTML =
-    '<p class="ccp-sub" style="margin-bottom:6px">🔔 <b>Vraies notifications push</b> — comme une appli : un petit message apparaît sur ton écran, même app fermée. Nécessite la version installable en ligne + le petit serveur d\u2019envoi (voir la notice NOTIFY.md).</p>' +
+    '<p class="ccp-sub" style="margin-bottom:6px">🔔 <b>Vraies notifications push</b> — comme une appli : plusieurs petits messages dans la journée (réveil, pauses, soir), et leur ton s\u2019adapte quand ta journée est lourde. Les mots vivent dans ton téléphone : rien de personnel ne sort. Nécessite la version en ligne + le petit serveur (notice NOTIFY.md).</p>' +
     '<p class="ccp-muted">État : ' + (perm === "granted" ? "✅ autorisées" : perm === "denied" ? "⛔ refusées (Réglages → Safari → Notifications)" : "encore pas demandées") + (sub ? " · ✅ appareil relié" : "") + '</p>' +
     (!sub ? '<button class="ccp-btn primary" id="ccp-push-on" style="margin-top:6px">Autoriser les notifications 🔔</button>' : "") +
     (sub ? '<textarea class="ccp-input" id="ccp-push-sub" rows="3" style="margin-top:6px;font-size:10px">' + escAttr(subTxt) + '</textarea><button class="ccp-btn ghost" id="ccp-push-copy" style="margin-top:6px">Copier mon code d\u2019abonnement</button>' +
       '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
       '<input class="ccp-input" id="ccp-push-url" placeholder="Adresse du serveur (https://…workers.dev)" style="flex:2;min-width:170px" value="' + escAttr((P.settings && P.settings.pushUrl) || "") + '">' +
       '<button class="ccp-btn primary" id="ccp-push-link">Relier mon appareil 💗</button></div>' +
-      '<p class="ccp-muted" style="margin-top:4px">Colle l\u2019adresse du serveur (notice NOTIFY.md, étape 3) puis touche Relier — après ça, ton téléphone recevra le petit message chaque jour 🌸</p>' : "");
+      '<p class="ccp-muted" style="margin-top:4px">Colle l\u2019adresse du serveur (notice NOTIFY.md, étape 3) puis touche Relier — après ça, ton téléphone sera buzzé aux heures de la journée et choisira tout seul ses mots du moment 🌸</p>' : "");
   const on = body.querySelector("#ccp-push-on");
   if (on) on.onclick = async () => {
     try {
@@ -4837,6 +4856,7 @@ function setupPWA() {
   } catch (e) {}
 }
 setupPWA();
+try { pushTone(); } catch (e) {}
 })();
 
 </script>
